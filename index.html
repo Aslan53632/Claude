@@ -1,0 +1,546 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Волна — мессенджер</title>
+<meta name="theme-color" content="#0f1720">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>💬</text></svg>">
+<style>
+  :root{
+    --bg:#0f1720; --panel:#16202b; --panel2:#1c2835; --line:#253444;
+    --text:#e6edf3; --muted:#8b9bab; --accent:#3ea6ff; --mine:#2b5278; --other:#1f2c3a;
+    --ok:#3fb950; --err:#f85149;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%;margin:0}
+  body{background:var(--bg);color:var(--text);font:15px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+  button,input{font:inherit;color:inherit}
+  .hidden{display:none!important}
+
+  /* Login */
+  #login{height:100%;display:grid;place-items:center;padding:20px}
+  .card{width:100%;max-width:380px;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:28px}
+  .card h1{margin:0 0 4px;font-size:26px}
+  .card p{margin:0 0 20px;color:var(--muted);font-size:14px}
+  label{display:block;font-size:13px;color:var(--muted);margin:14px 0 6px}
+  input[type=text],input[type=password]{width:100%;padding:11px 13px;border-radius:10px;border:1px solid var(--line);background:var(--bg);outline:none}
+  input:focus{border-color:var(--accent)}
+  .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:0;border-radius:10px;padding:11px 16px;background:var(--accent);color:#fff;font-weight:600;cursor:pointer}
+  .btn:hover{filter:brightness(1.1)}
+  .btn.ghost{background:transparent;border:1px solid var(--line);color:var(--text);font-weight:500}
+  .card .btn{width:100%;margin-top:22px}
+  .hint{font-size:12px;color:var(--muted);margin-top:14px}
+
+  /* App */
+  #app{height:100%;display:grid;grid-template-columns:280px 1fr}
+  aside{background:var(--panel);border-right:1px solid var(--line);display:flex;flex-direction:column;min-height:0}
+  .me{padding:16px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:10px}
+  .avatar{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;font-weight:700;flex:none;color:#fff}
+  .me .name{font-weight:600}
+  .status{font-size:12px;color:var(--muted);display:flex;align-items:center;gap:6px}
+  .dot{width:8px;height:8px;border-radius:50%;background:var(--muted)}
+  .dot.on{background:var(--ok)} .dot.off{background:var(--err)}
+  .section{padding:12px 16px 6px;font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
+  #rooms,#users{list-style:none;margin:0;padding:0 8px}
+  #rooms li{padding:9px 10px;border-radius:8px;cursor:pointer;display:flex;justify-content:space-between;align-items:center}
+  #rooms li:hover{background:var(--panel2)}
+  #rooms li.active{background:var(--mine)}
+  #rooms .badge{background:var(--accent);border-radius:10px;font-size:11px;padding:1px 7px}
+  #rooms .x{opacity:0;color:var(--muted);padding:0 4px}
+  #rooms li:hover .x{opacity:1}
+  #users li{padding:6px 10px;display:flex;align-items:center;gap:8px;font-size:14px}
+  #users .avatar{width:26px;height:26px;font-size:12px}
+  .newroom{display:flex;gap:6px;padding:8px 16px}
+  .newroom input{flex:1;padding:8px 10px;border-radius:8px;border:1px solid var(--line);background:var(--bg);outline:none;min-width:0}
+  .newroom .btn{padding:8px 12px}
+  .scroll{overflow:auto;flex:1;min-height:0}
+  .foot{padding:12px 16px;border-top:1px solid var(--line)}
+  .foot .btn{width:100%;padding:8px}
+
+  main{display:flex;flex-direction:column;min-width:0;min-height:0}
+  header{padding:12px 16px;background:var(--panel);border-bottom:1px solid var(--line);display:flex;align-items:center;gap:12px}
+  header .title{font-weight:600}
+  header .sub{font-size:12px;color:var(--muted)}
+  header .grow{flex:1;min-width:0}
+  #menuBtn{display:none}
+  #messages{flex:1;overflow:auto;padding:16px;display:flex;flex-direction:column;gap:4px;
+    background:radial-gradient(circle at 20% 10%,#132232 0,transparent 40%),radial-gradient(circle at 80% 90%,#14202c 0,transparent 40%),var(--bg)}
+  .msg{max-width:min(560px,80%);padding:7px 11px 6px;border-radius:12px;background:var(--other);align-self:flex-start;word-wrap:break-word;white-space:pre-wrap;position:relative}
+  .msg.mine{align-self:flex-end;background:var(--mine)}
+  .msg .who{font-size:13px;font-weight:600;margin-bottom:2px}
+  .msg .time{font-size:11px;color:var(--muted);float:right;margin:6px 0 -4px 10px}
+  .msg a{color:#8cc8ff}
+  .msg img{max-width:100%;border-radius:8px;display:block;margin-top:4px}
+  .sys{align-self:center;font-size:12px;color:var(--muted);background:#0008;padding:3px 10px;border-radius:10px;margin:6px 0}
+  .day{align-self:center;font-size:12px;color:var(--muted);margin:10px 0 4px}
+  #typing{height:20px;padding:0 18px;font-size:12px;color:var(--muted)}
+  form#composer{display:flex;gap:8px;padding:10px 12px;background:var(--panel);border-top:1px solid var(--line)}
+  #text{flex:1;padding:11px 14px;border-radius:22px;border:1px solid var(--line);background:var(--bg);outline:none;min-width:0}
+  #composer .btn{border-radius:50%;width:44px;height:44px;padding:0;flex:none}
+  #composer .btn.ghost{font-size:18px}
+  .empty{margin:auto;text-align:center;color:var(--muted)}
+
+  #toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#000c;padding:8px 14px;border-radius:8px;font-size:14px;opacity:0;transition:.2s;pointer-events:none}
+  #toast.show{opacity:1}
+
+  @media (max-width:760px){
+    #app{grid-template-columns:1fr}
+    aside{position:fixed;inset:0 25% 0 0;z-index:5;transform:translateX(-100%);transition:transform .2s;box-shadow:0 0 40px #000}
+    aside.open{transform:none}
+    #menuBtn{display:inline-flex}
+  }
+</style>
+</head>
+<body>
+
+<!-- Вход -->
+<section id="login">
+  <form class="card" id="loginForm">
+    <h1>💬 Волна</h1>
+    <p>Простой мессенджер в браузере. Без регистрации, сообщения шифруются.</p>
+    <label for="nick">Ваше имя</label>
+    <input type="text" id="nick" maxlength="24" placeholder="Например, Алекс" required autocomplete="nickname">
+    <label for="room">Комната</label>
+    <input type="text" id="room" maxlength="40" placeholder="general" autocomplete="off">
+    <label for="pass">Пароль комнаты (необязательно)</label>
+    <input type="password" id="pass" maxlength="64" placeholder="для приватного чата" autocomplete="off">
+    <button class="btn" type="submit">Войти</button>
+    <div class="hint">Чтобы пообщаться с другом, войдите в одну и ту же комнату с одинаковым паролем. Сообщения шифруются AES-GCM ключом из названия комнаты и пароля.</div>
+  </form>
+</section>
+
+<!-- Приложение -->
+<section id="app" class="hidden">
+  <aside id="sidebar">
+    <div class="me">
+      <div class="avatar" id="meAvatar"></div>
+      <div class="grow">
+        <div class="name" id="meName"></div>
+        <div class="status"><span class="dot" id="connDot"></span><span id="connText">подключение…</span></div>
+      </div>
+    </div>
+    <div class="scroll">
+      <div class="section">Комнаты</div>
+      <ul id="rooms"></ul>
+      <form class="newroom" id="newRoomForm">
+        <input type="text" id="newRoom" placeholder="Новая комната" maxlength="40">
+        <button class="btn" type="submit" title="Добавить">+</button>
+      </form>
+      <div class="section">В сети <span id="onlineCount"></span></div>
+      <ul id="users"></ul>
+    </div>
+    <div class="foot"><button class="btn ghost" id="logout">Сменить имя</button></div>
+  </aside>
+
+  <main>
+    <header>
+      <button class="btn ghost" id="menuBtn" type="button">☰</button>
+      <div class="grow">
+        <div class="title" id="roomTitle"></div>
+        <div class="sub" id="roomSub"></div>
+      </div>
+      <button class="btn ghost" id="shareBtn" type="button" title="Скопировать ссылку на комнату">🔗</button>
+    </header>
+    <div id="messages"></div>
+    <div id="typing"></div>
+    <form id="composer" autocomplete="off">
+      <button class="btn ghost" type="button" id="imgBtn" title="Отправить картинку">📎</button>
+      <input type="file" id="imgFile" accept="image/*" hidden>
+      <input type="text" id="text" placeholder="Сообщение…" maxlength="4000">
+      <button class="btn" type="submit" title="Отправить">➤</button>
+    </form>
+  </main>
+</section>
+
+<div id="toast"></div>
+
+<script src="https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js"></script>
+<script>
+(() => {
+  'use strict';
+  const APP = 'volna-msgr-v1';
+  const BROKERS = new URLSearchParams(location.search).get('broker') ? [new URLSearchParams(location.search).get('broker')] : [
+    'wss://broker.hivemq.com:8884/mqtt',
+    'wss://broker.emqx.io:8084/mqtt',
+  ];
+  const $ = id => document.getElementById(id);
+  const enc = new TextEncoder(), dec = new TextDecoder();
+
+  // ---------- Состояние ----------
+  const store = {
+    get(k, d){ try { return JSON.parse(localStorage.getItem(APP+':'+k)) ?? d; } catch { return d; } },
+    set(k, v){ try { localStorage.setItem(APP+':'+k, JSON.stringify(v)); } catch {} },
+  };
+  const myId = store.get('id', null) || (() => { const id = crypto.randomUUID(); store.set('id', id); return id; })();
+  let nick = store.get('nick', '');
+  let rooms = store.get('rooms', []);          // [{name, pass}]
+  let current = null;                           // имя текущей комнаты
+  const ctx = {};                               // name -> {key, topic, users:Map, unread, typing:Map}
+  let client = null, brokerIdx = 0;
+
+  // ---------- Утилиты ----------
+  const colors = ['#e17076','#faa774','#a695e7','#7bc862','#6ec9cb','#65aadd','#ee7aae','#d4a85b'];
+  const colorOf = s => { let h = 0; for (const c of s) h = (h*31 + c.charCodeAt(0)) >>> 0; return colors[h % colors.length]; };
+  const initials = s => (s.trim()[0] || '?').toUpperCase();
+  const esc = s => s.replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const linkify = s => esc(s).replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" target="_blank" rel="noopener noreferrer">$1</a>');
+  const fmtTime = t => new Date(t).toLocaleTimeString('ru-RU', {hour:'2-digit', minute:'2-digit'});
+  const fmtDay = t => new Date(t).toLocaleDateString('ru-RU', {day:'numeric', month:'long', year:'numeric'});
+  const b64 = buf => btoa(String.fromCharCode(...new Uint8Array(buf)));
+  const unb64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+  const toast = msg => { const t = $('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('show'), 1800); };
+  const normRoom = s => (s || '').trim().toLowerCase().replace(/\s+/g, '-').slice(0, 40) || 'general';
+
+  // ---------- Криптография ----------
+  async function sha256hex(str){
+    const h = await crypto.subtle.digest('SHA-256', enc.encode(str));
+    return [...new Uint8Array(h)].map(b => b.toString(16).padStart(2,'0')).join('');
+  }
+  async function deriveKey(room, pass){
+    const base = await crypto.subtle.importKey('raw', enc.encode(room + '\u0000' + pass), 'PBKDF2', false, ['deriveKey']);
+    return crypto.subtle.deriveKey({name:'PBKDF2', salt: enc.encode(APP + ':' + room), iterations: 150000, hash:'SHA-256'},
+      base, {name:'AES-GCM', length:256}, false, ['encrypt','decrypt']);
+  }
+  async function encrypt(key, obj){
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const ct = await crypto.subtle.encrypt({name:'AES-GCM', iv}, key, enc.encode(JSON.stringify(obj)));
+    return JSON.stringify({iv: b64(iv), ct: b64(ct)});
+  }
+  async function decrypt(key, str){
+    const {iv, ct} = JSON.parse(str);
+    const pt = await crypto.subtle.decrypt({name:'AES-GCM', iv: unb64(iv)}, key, unb64(ct));
+    return JSON.parse(dec.decode(pt));
+  }
+
+  // ---------- История ----------
+  const histKey = r => 'hist:' + r;
+  const loadHist = r => store.get(histKey(r), []);
+  function saveMsg(r, m){
+    const h = loadHist(r);
+    if (h.some(x => x.mid === m.mid)) return false;
+    h.push(m); h.sort((a,b) => a.t - b.t);
+    // картинки большие — храним только последние 200 сообщений
+    store.set(histKey(r), h.slice(-200));
+    return true;
+  }
+
+  // ---------- Комнаты ----------
+  async function openRoom(name, pass){
+    if (ctx[name]) return ctx[name];
+    const hash = await sha256hex(APP + '|' + name + '|' + pass);
+    const c = ctx[name] = {
+      name, pass,
+      key: await deriveKey(name, pass),
+      topic: `${APP}/${hash.slice(0, 32)}`,
+      users: new Map(), typing: new Map(), unread: 0,
+    };
+    if (client && client.connected) subscribeRoom(c);
+    return c;
+  }
+  function subscribeRoom(c){
+    client.subscribe(c.topic + '/#', {qos: 1}, () => {
+      sendPresence(c, 'join');
+      // просим историю у тех, кто онлайн
+      publish(c, 'sync', {since: (loadHist(c.name).at(-1)?.t) || 0});
+    });
+  }
+  async function addRoom(name, pass = ''){
+    name = normRoom(name);
+    if (!rooms.some(r => r.name === name)) { rooms.push({name, pass}); store.set('rooms', rooms); }
+    else { rooms = rooms.map(r => r.name === name ? {name, pass} : r); store.set('rooms', rooms); }
+    if (ctx[name] && ctx[name].pass !== pass) { leaveCtx(name); }
+    await openRoom(name, pass);
+    switchRoom(name);
+  }
+  function leaveCtx(name){
+    const c = ctx[name]; if (!c) return;
+    if (client && client.connected){ sendPresence(c, 'leave'); client.unsubscribe(c.topic + '/#'); }
+    delete ctx[name];
+  }
+  function removeRoom(name){
+    if (rooms.length <= 1) return toast('Нужна хотя бы одна комната');
+    leaveCtx(name);
+    rooms = rooms.filter(r => r.name !== name); store.set('rooms', rooms);
+    if (current === name) switchRoom(rooms[0].name); else renderRooms();
+  }
+  function switchRoom(name){
+    current = name;
+    if (ctx[name]) ctx[name].unread = 0;
+    location.hash = encodeURIComponent(name);
+    $('sidebar').classList.remove('open');
+    renderRooms(); renderHeader(); renderMessages(); renderUsers(); renderTyping();
+    $('text').focus();
+  }
+
+  // ---------- Сеть ----------
+  function connect(){
+    const url = BROKERS[brokerIdx % BROKERS.length];
+    setConn('wait', 'подключение…');
+    client = mqtt.connect(url, {
+      clientId: 'volna_' + myId.slice(0, 8) + '_' + Math.random().toString(16).slice(2, 8),
+      clean: true, keepalive: 30, reconnectPeriod: 3000, connectTimeout: 8000,
+    });
+    let everConnected = false;
+    client.on('connect', () => {
+      everConnected = true;
+      setConn('on', 'в сети');
+      Object.values(ctx).forEach(subscribeRoom);
+    });
+    client.on('reconnect', () => setConn('wait', 'переподключение…'));
+    client.on('offline', () => {
+      setConn('off', 'нет соединения');
+      if (!everConnected){ // пробуем другой брокер
+        client.end(true); brokerIdx++; setTimeout(connect, 500);
+      }
+    });
+    client.on('error', e => console.warn('mqtt', e));
+    client.on('message', onMessage);
+  }
+  function setConn(state, text){
+    $('connDot').className = 'dot ' + (state === 'on' ? 'on' : state === 'off' ? 'off' : '');
+    $('connText').textContent = text;
+  }
+  async function publish(c, type, data){
+    if (!client || !client.connected) return false;
+    const payload = await encrypt(c.key, {type, from: myId, nick, t: Date.now(), ...data});
+    client.publish(c.topic + '/' + type, payload, {qos: type === 'msg' ? 1 : 0});
+    return true;
+  }
+  const sendPresence = (c, state) => publish(c, 'presence', {state});
+
+  async function onMessage(topic, buf){
+    const c = Object.values(ctx).find(x => topic.startsWith(x.topic + '/'));
+    if (!c) return;
+    let d; try { d = await decrypt(c.key, buf.toString()); } catch { return; }
+    if (d.from === myId && d.type !== 'msg') return;
+
+    switch (d.type){
+      case 'msg': return receiveMsg(c, d.m);
+      case 'presence': {
+        if (d.state === 'leave') c.users.delete(d.from);
+        else {
+          const isNew = !c.users.has(d.from);
+          c.users.set(d.from, {nick: d.nick, seen: Date.now()});
+          if (isNew && d.state === 'join') sendPresence(c, 'here');
+        }
+        if (c.name === current) renderUsers();
+        break;
+      }
+      case 'typing': {
+        c.typing.set(d.from, {nick: d.nick, until: Date.now() + 3500});
+        if (c.name === current) renderTyping();
+        break;
+      }
+      case 'sync': {
+        // отдаём недостающую историю (только один случайный участник, чтобы не дублировать)
+        const missing = loadHist(c.name).filter(m => m.t > d.since).slice(-50);
+        if (!missing.length) return;
+        setTimeout(() => publish(c, 'history', {to: d.from, msgs: missing}), Math.random() * 1500);
+        break;
+      }
+      case 'history': {
+        if (d.to !== myId) return;
+        let added = 0;
+        for (const m of d.msgs || []) if (saveMsg(c.name, m)) added++;
+        if (added && c.name === current) renderMessages();
+        break;
+      }
+    }
+  }
+  function receiveMsg(c, m){
+    if (!m || typeof m.mid !== 'string') return;
+    if (!saveMsg(c.name, m)) return;
+    c.typing.delete(m.from);
+    if (c.name === current){
+      appendMsg(m, true); renderTyping();
+      if (document.hidden && m.from !== myId) notify(c, m);
+    } else if (m.from !== myId){
+      c.unread++; renderRooms(); notify(c, m);
+    }
+  }
+  function notify(c, m){
+    document.title = '• Волна';
+    if ('Notification' in window && Notification.permission === 'granted' && document.hidden){
+      try { new Notification(`${m.nick} — #${c.name}`, {body: m.img ? '🖼 Картинка' : m.text.slice(0, 120)}); } catch {}
+    }
+  }
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) document.title = 'Волна — мессенджер'; });
+
+  async function sendMessage(extra){
+    const c = ctx[current]; if (!c) return;
+    const m = {mid: crypto.randomUUID(), from: myId, nick, t: Date.now(), text: '', ...extra};
+    const ok = await publish(c, 'msg', {m});
+    if (!ok) { toast('Нет соединения — сообщение не отправлено'); return false; }
+    return true;
+  }
+
+  // ---------- Рендер ----------
+  function renderRooms(){
+    const ul = $('rooms'); ul.innerHTML = '';
+    for (const r of rooms){
+      const li = document.createElement('li');
+      if (r.name === current) li.className = 'active';
+      const unread = ctx[r.name]?.unread || 0;
+      li.innerHTML = `<span># ${esc(r.name)}${r.pass ? ' 🔒' : ''}</span><span>${unread ? `<span class="badge">${unread}</span>` : ''}<span class="x" title="Удалить">✕</span></span>`;
+      li.onclick = e => e.target.classList.contains('x') ? removeRoom(r.name) : switchRoom(r.name);
+      ul.appendChild(li);
+    }
+  }
+  function renderHeader(){
+    const r = rooms.find(r => r.name === current);
+    $('roomTitle').textContent = '# ' + current + (r?.pass ? ' 🔒' : '');
+  }
+  function renderUsers(){
+    const c = ctx[current]; if (!c) return;
+    const now = Date.now();
+    for (const [id, u] of c.users) if (now - u.seen > 70000) c.users.delete(id);
+    const list = [{id: myId, nick: nick + ' (вы)', raw: nick}, ...[...c.users].map(([id, u]) => ({id, nick: u.nick, raw: u.nick}))];
+    $('users').innerHTML = list.map(u =>
+      `<li><div class="avatar" style="background:${colorOf(u.id)}">${esc(initials(u.raw))}</div>${esc(u.nick)}</li>`).join('');
+    $('onlineCount').textContent = '· ' + list.length;
+    $('roomSub').textContent = list.length === 1 ? 'только вы в сети' : `${list.length} в сети`;
+  }
+  function renderTyping(){
+    const c = ctx[current]; if (!c) return;
+    const now = Date.now();
+    const names = [...c.typing.values()].filter(x => x.until > now).map(x => x.nick);
+    $('typing').textContent = names.length ? `${names.join(', ')} ${names.length > 1 ? 'печатают' : 'печатает'}…` : '';
+  }
+  let lastDay = null, lastFrom = null;
+  function renderMessages(){
+    const box = $('messages'); box.innerHTML = ''; lastDay = null; lastFrom = null;
+    const h = loadHist(current);
+    if (!h.length){
+      box.innerHTML = `<div class="empty">Здесь пока пусто.<br>Отправьте ссылку 🔗 другу и начните общение!</div>`;
+      return;
+    }
+    h.forEach(m => appendMsg(m, false));
+    box.scrollTop = box.scrollHeight;
+  }
+  function appendMsg(m, scroll){
+    const box = $('messages');
+    box.querySelector('.empty')?.remove();
+    const nearBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 120;
+    const day = fmtDay(m.t);
+    if (day !== lastDay){ lastDay = day; lastFrom = null; const d = document.createElement('div'); d.className = 'day'; d.textContent = day; box.appendChild(d); }
+    const mine = m.from === myId;
+    const el = document.createElement('div');
+    el.className = 'msg' + (mine ? ' mine' : '');
+    let html = '';
+    if (!mine && lastFrom !== m.from) html += `<div class="who" style="color:${colorOf(m.from)}">${esc(m.nick || '???')}</div>`;
+    if (m.img && /^data:image\/(png|jpe?g|gif|webp);base64,/.test(m.img)) html += `<img src="${m.img}" alt="картинка">`;
+    if (m.text) html += linkify(m.text);
+    html += `<span class="time">${fmtTime(m.t)}</span>`;
+    el.innerHTML = html;
+    box.appendChild(el);
+    lastFrom = m.from;
+    if (scroll && (nearBottom || mine)) box.scrollTop = box.scrollHeight;
+  }
+
+  // ---------- События UI ----------
+  $('loginForm').onsubmit = async e => {
+    e.preventDefault();
+    nick = $('nick').value.trim().slice(0, 24);
+    if (!nick) return;
+    store.set('nick', nick);
+    if ('Notification' in window && Notification.permission === 'default') Notification.requestPermission();
+    await start(normRoom($('room').value), $('pass').value);
+  };
+  $('newRoomForm').onsubmit = async e => {
+    e.preventDefault();
+    const v = $('newRoom').value.trim(); if (!v) return;
+    const pass = prompt('Пароль для комнаты (оставьте пустым для открытой):') || '';
+    $('newRoom').value = '';
+    await addRoom(v, pass);
+  };
+  $('composer').onsubmit = async e => {
+    e.preventDefault();
+    const text = $('text').value.trim(); if (!text) return;
+    if (await sendMessage({text})) $('text').value = '';
+  };
+  let lastTyping = 0;
+  $('text').oninput = () => {
+    const c = ctx[current];
+    if (c && Date.now() - lastTyping > 2500){ lastTyping = Date.now(); publish(c, 'typing', {}); }
+  };
+  $('imgBtn').onclick = () => $('imgFile').click();
+  $('imgFile').onchange = async () => {
+    const f = $('imgFile').files[0]; $('imgFile').value = '';
+    if (!f) return;
+    try { await sendMessage({img: await shrinkImage(f), text: $('text').value.trim()}); $('text').value = ''; }
+    catch { toast('Не удалось обработать картинку'); }
+  };
+  function shrinkImage(file){
+    return new Promise((res, rej) => {
+      const img = new Image();
+      img.onload = () => {
+        const max = 900, s = Math.min(1, max / Math.max(img.width, img.height));
+        const cv = document.createElement('canvas');
+        cv.width = Math.round(img.width * s); cv.height = Math.round(img.height * s);
+        cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+        URL.revokeObjectURL(img.src);
+        res(cv.toDataURL('image/jpeg', 0.75));
+      };
+      img.onerror = rej;
+      img.src = URL.createObjectURL(file);
+    });
+  }
+  $('shareBtn').onclick = async () => {
+    const url = location.origin + location.pathname + '#' + encodeURIComponent(current);
+    try { await navigator.clipboard.writeText(url); toast('Ссылка скопирована' + (rooms.find(r => r.name === current)?.pass ? ' (пароль сообщите отдельно)' : '')); }
+    catch { prompt('Скопируйте ссылку:', url); }
+  };
+  $('menuBtn').onclick = () => $('sidebar').classList.toggle('open');
+  $('logout').onclick = () => {
+    const n = prompt('Новое имя:', nick);
+    if (n && n.trim()){ nick = n.trim().slice(0, 24); store.set('nick', nick); renderMe(); Object.values(ctx).forEach(c => sendPresence(c, 'here')); renderUsers(); }
+  };
+  window.addEventListener('hashchange', async () => {
+    const name = normRoom(decodeURIComponent(location.hash.slice(1)));
+    if (!nick || name === current) return;
+    if (!rooms.some(r => r.name === name)) await addRoom(name, '');
+    else switchRoom(name);
+  });
+  window.addEventListener('beforeunload', () => Object.values(ctx).forEach(c => sendPresence(c, 'leave')));
+
+  // периодические задачи: присутствие и очистка
+  setInterval(() => { Object.values(ctx).forEach(c => sendPresence(c, 'here')); }, 30000);
+  setInterval(() => { renderTyping(); renderUsers(); }, 2000);
+
+  function renderMe(){
+    $('meName').textContent = nick;
+    $('meAvatar').textContent = initials(nick);
+    $('meAvatar').style.background = colorOf(myId);
+  }
+
+  async function start(room, pass){
+    $('login').classList.add('hidden');
+    $('app').classList.remove('hidden');
+    renderMe();
+    if (!rooms.some(r => r.name === room)) { rooms.push({name: room, pass}); }
+    else if (pass) { rooms = rooms.map(r => r.name === room ? {name: room, pass} : r); }
+    store.set('rooms', rooms);
+    for (const r of rooms) await openRoom(r.name, r.pass);
+    if (!client) connect();
+    switchRoom(room);
+  }
+
+  // ---------- Запуск ----------
+  const hashRoom = location.hash ? normRoom(decodeURIComponent(location.hash.slice(1))) : '';
+  if (typeof mqtt === 'undefined'){
+    document.body.innerHTML = '<div class="empty" style="padding:40px">Не удалось загрузить библиотеку. Проверьте интернет и обновите страницу.</div>';
+    return;
+  }
+  if (nick && (rooms.length || hashRoom)){
+    const room = hashRoom || rooms[0].name;
+    start(room, rooms.find(r => r.name === room)?.pass || '');
+  } else {
+    $('nick').value = nick;
+    $('room').value = hashRoom || 'general';
+    $('nick').focus();
+  }
+})();
+</script>
+</body>
+</html>
